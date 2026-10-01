@@ -1,0 +1,15 @@
+*.out
+*.test
+*.xml
+*.swp
+.vscode/
+*.code-workspace
+*.iml
+*.cov
+*.html
+.tmp/
+/vendor
+test.log
+.DS_Store
+.idea/
+bin/
