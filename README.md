@@ -13,3 +13,18 @@ go test ./...
 ```
 
 Go 1.23 or newer.
+
+## Layout
+
+This pull request is the shared engine the checkers sit on. The checkers themselves follow in later pull requests.
+
+| Path | Role |
+|---|---|
+| `internal/domain` | Workflow domain: seed from workflow entry points, follow calls, stop at activities. |
+| `internal/cadenceids` | Cadence API identities (`workflow.Context`, activities, decision ops). |
+| `internal/finding` | Result type shared by both checkers. |
+| `internal/loader` | Loads source into typed syntax trees, including the GOPATH fixtures. |
+| `internal/suppress` | `//nondet:ignore`, SideEffect exemptions, and the YAML allowlist. |
+| `testdata/src` | Hermetic workflow fixtures and a stub Cadence SDK. |
+
+The monorepo Bazel package driver is not part of this copy. It calls an internal `gopackagesdriver` that does not exist outside go-code.
