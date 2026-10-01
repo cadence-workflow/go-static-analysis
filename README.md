@@ -16,8 +16,6 @@ Go 1.23 or newer.
 
 ## Layout
 
-This pull request is the shared engine the checkers sit on. The checkers themselves follow in later pull requests.
-
 | Path | Role |
 |---|---|
 | `internal/domain` | Workflow domain: seed from workflow entry points, follow calls, stop at activities. |
@@ -25,6 +23,9 @@ This pull request is the shared engine the checkers sit on. The checkers themsel
 | `internal/finding` | Result type shared by both checkers. |
 | `internal/loader` | Loads source into typed syntax trees, including the GOPATH fixtures. |
 | `internal/suppress` | `//nondet:ignore`, SideEffect exemptions, and the YAML allowlist. |
+| `internal/rules`, `internal/ruleset`, `internal/antipattern` | Bucket 1: antipattern rules and the driver that attaches call chains. |
+| `cmd/antipatterncheck` | Bucket 1 command line. |
+| `analyzer/workflowcheck` | `go/analysis` shim so Bucket 1 can run under golangci-lint. |
 | `testdata/src` | Hermetic workflow fixtures and a stub Cadence SDK. |
 
-The monorepo Bazel package driver is not part of this copy. It calls an internal `gopackagesdriver` that does not exist outside go-code.
+The version-gate checker follows in a later pull request. The monorepo Bazel package driver is not part of this copy. It calls an internal `gopackagesdriver` that does not exist outside go-code.
