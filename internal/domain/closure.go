@@ -29,7 +29,8 @@ func collectEdges(fd *ast.FuncDecl, info *types.Info) []CallEdge {
 		return nil
 	}
 	var edges []CallEdge
-	ast.Inspect(fd.Body, func(n ast.Node) bool {
+	var visit func(n ast.Node) bool
+	visit = func(n ast.Node) bool {
 		call, ok := n.(*ast.CallExpr)
 		if !ok {
 			return true
@@ -38,17 +39,29 @@ func collectEdges(fd *ast.FuncDecl, info *types.Info) []CallEdge {
 		if !ok {
 			return true
 		}
-		if cadenceids.IsActivityBoundaryCall(callee) {
-			// Record the boundary target as a pruned edge; do not descend into it.
-			// (Nested calls in *other* args are still visited by ast.Inspect.)
-			if ab := cadenceids.ResolveBoundary(call, info); ab.TargetFn != nil {
-				edges = append(edges, CallEdge{Callee: ab.TargetFn, Pos: call.Pos(), Pruned: true})
+		// Activity/child-workflow boundaries and the SideEffect escape hatches
+		// accept non-deterministic arguments. Their function-literal arguments run
+		// outside the replay path, so a helper called from inside such a literal
+		// must not be pulled into the workflow domain. Record the boundary target
+		// (if any) as a pruned edge, walk only the non-literal arguments — which
+		// are ordinary workflow code — and skip the func-literal subtrees.
+		if cadenceids.AcceptsNonDeterministicParams(callee) {
+			if cadenceids.IsActivityBoundaryCall(callee) {
+				if ab := cadenceids.ResolveBoundary(call, info); ab.TargetFn != nil {
+					edges = append(edges, CallEdge{Callee: ab.TargetFn, Pos: call.Pos(), Pruned: true})
+				}
 			}
-			return true
+			for _, arg := range call.Args {
+				if _, isLit := arg.(*ast.FuncLit); !isLit {
+					ast.Inspect(arg, visit)
+				}
+			}
+			return false
 		}
 		edges = append(edges, CallEdge{Callee: callee, Pos: call.Pos(), Pruned: false})
 		return true
-	})
+	}
+	ast.Inspect(fd.Body, visit)
 	return edges
 }
 

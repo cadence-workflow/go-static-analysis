@@ -202,20 +202,28 @@ func AsGetVersion(call *ast.CallExpr, info *types.Info) (GetVersionCall, bool) {
 // boundaryTarget returns the stable identity of an activity/child-workflow target
 // and whether it is dynamic (not statically resolvable).
 //
-// When the target does not type-resolve to a func (a cross-package callee whose
-// defining package did not load — common in GOPATH best-effort mode), it falls
+// A string target uses its constant value when it folds; otherwise it is a
+// runtime value (a variable or a field such as actName or cfg.Name) with no
+// static identity, so the target is left anonymous and dynamic. The trailing
+// identifier there would be the variable/field name, not the activity type.
+//
+// A function target that does not type-resolve to a func (a cross-package callee
+// whose defining package did not load — common in GOPATH best-effort mode) falls
 // back to the target argument's SYNTACTIC name rather than collapsing to an
-// anonymous "". The syntactic name is still reported as dynamic (it was not
-// type-checked), but it makes a rename a visible identity change and shows the
-// activity name in the tree instead of an empty target.
+// anonymous "". That name is the trailing identifier, which is what Cadence
+// registers as the ActivityType, so a rename stays a visible identity change; it
+// is still reported as dynamic because it was not type-checked.
 func boundaryTarget(ab ActivityBoundary, call *ast.CallExpr, info *types.Info) (string, bool) {
 	if ab.TargetFn != nil {
 		return QualifiedName(ab.TargetFn), false
 	}
-	if ab.IsString && len(call.Args) >= 2 {
-		if s, ok := stringConst(call.Args[1], info); ok {
-			return s, false
+	if ab.IsString {
+		if len(call.Args) >= 2 {
+			if s, ok := stringConst(call.Args[1], info); ok {
+				return s, false
+			}
 		}
+		return "", true
 	}
 	if len(call.Args) >= 2 {
 		if name := syntacticName(call.Args[1]); name != "" {

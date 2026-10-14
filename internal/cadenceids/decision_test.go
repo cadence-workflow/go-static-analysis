@@ -81,6 +81,53 @@ func TestClassifyDecision(t *testing.T) {
 	}
 }
 
+// TestBoundaryTarget_NonConstantString guards that an activity scheduled by a
+// non-constant string (a variable or a struct field) has no static identity: the
+// trailing identifier is the variable/field name, not the activity type, so the
+// target must be empty and dynamic rather than that name.
+func TestBoundaryTarget_NonConstantString(t *testing.T) {
+	pkg := loadCase(t, "decisionops")
+
+	var decl *ast.FuncDecl
+	for _, f := range pkg.Syntax {
+		for _, d := range f.Decls {
+			if fd, ok := d.(*ast.FuncDecl); ok && fd.Name.Name == "DynamicTargets" {
+				decl = fd
+			}
+		}
+	}
+	if decl == nil {
+		t.Fatal("DynamicTargets decl not found")
+	}
+
+	var got []cadenceids.Decision
+	ast.Inspect(decl.Body, func(n ast.Node) bool {
+		call, ok := n.(*ast.CallExpr)
+		if !ok {
+			return true
+		}
+		if d := cadenceids.ClassifyDecision(call, pkg.TypesInfo); d.Op != cadenceids.OpNone {
+			got = append(got, d)
+		}
+		return true
+	})
+
+	if len(got) != 2 {
+		t.Fatalf("got %d activity decisions, want 2: %+v", len(got), got)
+	}
+	for i, d := range got {
+		if d.Op != cadenceids.OpActivity {
+			t.Errorf("decision %d Op = %v, want OpActivity", i, d.Op)
+		}
+		if d.Target != "" {
+			t.Errorf("decision %d Target = %q, want empty", i, d.Target)
+		}
+		if !d.IsDynamic {
+			t.Errorf("decision %d IsDynamic = false, want true", i)
+		}
+	}
+}
+
 func TestAsGetVersion(t *testing.T) {
 	pkg := loadCase(t, "decisionops")
 	var found bool

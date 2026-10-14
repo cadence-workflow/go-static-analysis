@@ -43,6 +43,7 @@ func loadCorpus(t *testing.T) map[string]domain.Source {
 			"cases/activityboundary",
 			"cases/registered",
 			"cases/falsepos",
+			"cases/sideeffecthelper",
 			"cases/crosspkg/...",
 		)
 		if err != nil {
@@ -124,6 +125,16 @@ func TestDomain_ActivityBoundaryPruned(t *testing.T) {
 	}
 	if names["MyActivity"] {
 		t.Error("MyActivity (activity target) must be pruned, not in domain")
+	}
+}
+
+func TestDomain_SideEffectHelperPruned(t *testing.T) {
+	names := domainNames(compute(t, "cases/sideeffecthelper"))
+	if !names["MyWorkflow"] {
+		t.Error("MyWorkflow should be in domain")
+	}
+	if names["newID"] {
+		t.Error("newID (reached only from inside a SideEffect literal) must be pruned, not in domain")
 	}
 }
 

@@ -31,6 +31,19 @@ func MyWorkflow(ctx workflow.Context) error {
 // dynamicID stands in for a runtime-computed marker id (not a constant).
 func dynamicID() string { return "" }
 
+// ActCfg carries an activity name resolved at runtime (not a constant).
+type ActCfg struct{ Name string }
+
+// DynamicTargets exercises non-constant string activity targets: a local variable
+// and a struct field. Neither is the activity type, so both resolve to an empty,
+// dynamic target rather than the variable/field name.
+func DynamicTargets(ctx workflow.Context, cfg ActCfg) error {
+	actName := dynamicID()
+	workflow.ExecuteActivity(ctx, actName)
+	workflow.ExecuteActivity(ctx, cfg.Name)
+	return nil
+}
+
 // ChildWF is a child workflow target.
 func ChildWF(ctx workflow.Context) error { return nil }
 
