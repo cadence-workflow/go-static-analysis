@@ -6,6 +6,10 @@ Cadence replays workflow code against its recorded history. The code has to make
 
 The checkers are arriving in a sequence of pull requests, and this README grows with them.
 
+## Suppression
+
+A finding can be suppressed inline with a `//nondet:ignore` comment on the offending line. See `internal/suppress` for the exact matching behavior, SideEffect exemptions, and the YAML allowlist.
+
 ## Development
 
 ```bash
@@ -13,3 +17,14 @@ go test ./...
 ```
 
 Go 1.23 or newer.
+
+## Layout
+
+| Path | Role |
+|---|---|
+| `internal/domain` | Workflow domain: seed from workflow entry points, follow calls, stop at activities. |
+| `internal/cadenceids` | Cadence API identities (`workflow.Context`, activities, decision ops). |
+| `internal/finding` | Result type shared by both checkers. |
+| `internal/loader` | Loads source into typed syntax trees, including the GOPATH fixtures. |
+| `internal/suppress` | `//nondet:ignore`, SideEffect exemptions, and the YAML allowlist. |
+| `testdata/src` | Hermetic workflow fixtures and a stub Cadence SDK. |
