@@ -28,13 +28,24 @@ import (
 // recorded in history) or to an activity/child-workflow boundary (whose body
 // runs elsewhere).
 //
+// cfg may add project-specific escape hatches: a function named in its
+// accepts_nondet_params list is treated exactly like the built-in ones, so a team
+// can mark its own SideEffect-style wrapper. cfg may be nil.
+//
 // Only function-literal arguments are exempted — never ordinary expression
 // arguments. So a non-deterministic value computed at the boundary itself, e.g.
 // workflow.ExecuteActivity(ctx, Act, time.Now()), stays flagged.
-func BuildExemptSet(fd *ast.FuncDecl, info *types.Info) *suppress.ExemptSet {
+func BuildExemptSet(fd *ast.FuncDecl, info *types.Info, cfg *suppress.Config) *suppress.ExemptSet {
 	s := suppress.NewExemptSet()
 	if fd == nil || fd.Body == nil || info == nil {
 		return s
+	}
+	var extra map[string]bool
+	if cfg != nil && len(cfg.AcceptsNonDetParams) > 0 {
+		extra = make(map[string]bool, len(cfg.AcceptsNonDetParams))
+		for _, qn := range cfg.AcceptsNonDetParams {
+			extra[qn] = true
+		}
 	}
 	ast.Inspect(fd.Body, func(n ast.Node) bool {
 		call, ok := n.(*ast.CallExpr)
@@ -42,7 +53,10 @@ func BuildExemptSet(fd *ast.FuncDecl, info *types.Info) *suppress.ExemptSet {
 			return true
 		}
 		callee, ok := typeutil.Callee(info, call).(*types.Func)
-		if !ok || !AcceptsNonDeterministicParams(callee) {
+		if !ok {
+			return true
+		}
+		if !AcceptsNonDeterministicParams(callee) && !extra[QualifiedName(callee)] {
 			return true
 		}
 		for _, arg := range call.Args {

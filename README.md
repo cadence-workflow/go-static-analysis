@@ -6,6 +6,10 @@ Cadence replays workflow code against its recorded history. The code has to make
 
 The checkers are arriving in a sequence of pull requests, and this README grows with them.
 
+## Checkers
+
+- **`antipatterncheck`** — flags replay hazards in the workflow path of a single revision: `time.Now`, goroutines, `map` range, `rand`, direct environment reads, and similar non-deterministic calls.
+
 ## Suppression
 
 A finding can be suppressed inline with a `//nondet:ignore` comment on the offending line. See `internal/suppress` for the exact matching behavior, SideEffect exemptions, and the YAML allowlist.
@@ -27,4 +31,7 @@ Go 1.23 or newer.
 | `internal/finding` | Result type shared by both checkers. |
 | `internal/loader` | Loads source into typed syntax trees, including the GOPATH fixtures. |
 | `internal/suppress` | `//nondet:ignore`, SideEffect exemptions, and the YAML allowlist. |
+| `internal/rules`, `internal/ruleset`, `internal/antipattern` | Antipattern rules and the driver that attaches call chains. |
+| `cmd/antipatterncheck` | The antipattern command line. |
+| `analyzer/workflowcheck` | `go/analysis` shim so the antipattern checker can run under golangci-lint. |
 | `testdata/src` | Hermetic workflow fixtures and a stub Cadence SDK. |
