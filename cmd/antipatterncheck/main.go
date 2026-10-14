@@ -150,12 +150,21 @@ func report(pkgs []*packages.Package, withErrs int, cfg *suppress.Config, domain
 	// Positions render against the single shared FileSet from this load call.
 	var fset = fsetOf(pkgs)
 
-	// Stable output: sort findings by rule then by file:line.
+	// Stable output: sort findings by rule, then by file, line, column. Comparing
+	// the numeric line/column keeps line 20 before line 100 (a position string
+	// would sort them lexicographically).
 	sort.SliceStable(findings, func(i, j int) bool {
 		if findings[i].RuleID != findings[j].RuleID {
 			return findings[i].RuleID < findings[j].RuleID
 		}
-		return fset.Position(findings[i].Target).String() < fset.Position(findings[j].Target).String()
+		pi, pj := fset.Position(findings[i].Target), fset.Position(findings[j].Target)
+		if pi.Filename != pj.Filename {
+			return pi.Filename < pj.Filename
+		}
+		if pi.Line != pj.Line {
+			return pi.Line < pj.Line
+		}
+		return pi.Column < pj.Column
 	})
 
 	byRule := map[string]int{}

@@ -164,7 +164,7 @@ func TestBuildExemptSet(t *testing.T) {
 		t.Fatal("MyWorkflow decl not found")
 	}
 
-	exempt := cadenceids.BuildExemptSet(decl, pkg.TypesInfo)
+	exempt := cadenceids.BuildExemptSet(decl, pkg.TypesInfo, nil)
 
 	// Independently determine which time.Now calls sit inside a func literal
 	// (the SideEffect escape hatch), then check that exactly those are exempt.

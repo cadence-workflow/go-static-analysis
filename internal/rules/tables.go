@@ -61,7 +61,8 @@ func buildForbiddenCalls() map[string]callMeta {
 		m["time."+name] = callMeta{RuleTime, finding.SeverityError, "workflow.Now(ctx)"}
 	}
 	m["time.Sleep"] = callMeta{RuleTime, finding.SeverityError, "workflow.Sleep(ctx, d)"}
-	for _, name := range []string{"After", "Tick", "NewTicker", "NewTimer"} {
+	// AfterFunc also fires a wall-clock timer (on its own goroutine).
+	for _, name := range []string{"After", "AfterFunc", "Tick", "NewTicker", "NewTimer"} {
 		m["time."+name] = callMeta{RuleTime, finding.SeverityError, "workflow.NewTimer(ctx, d)"}
 	}
 
@@ -73,6 +74,15 @@ func buildForbiddenCalls() map[string]callMeta {
 		"NormFloat64", "ExpFloat64", "Perm", "Shuffle", "Read",
 	} {
 		m["math/rand."+name] = callMeta{RuleRandom, finding.SeverityError, "workflow.SideEffect(ctx, ...)"}
+	}
+	// math/rand/v2 (Go 1.22+) renames several of these and adds generic N.
+	for _, name := range []string{
+		"Int", "IntN", "Int32", "Int32N", "Int64", "Int64N",
+		"Uint", "UintN", "Uint32", "Uint32N", "Uint64", "Uint64N",
+		"Float32", "Float64", "NormFloat64", "ExpFloat64",
+		"N", "Perm", "Shuffle",
+	} {
+		m["math/rand/v2."+name] = callMeta{RuleRandom, finding.SeverityError, "workflow.SideEffect(ctx, ...)"}
 	}
 	for _, name := range []string{"Read", "Int", "Prime", "Text"} {
 		m["crypto/rand."+name] = callMeta{RuleRandom, finding.SeverityError, "workflow.SideEffect(ctx, ...)"}

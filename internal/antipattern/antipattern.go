@@ -77,7 +77,7 @@ func Diagnose(srcs []domain.Source, cfg *suppress.Config) ([]finding.Finding, er
 			Fset:   res.Fset,
 			Domain: res,
 			Ignore: ignoreByFile[declFile[fd]],
-			Exempt: cadenceids.BuildExemptSet(fd, info),
+			Exempt: cadenceids.BuildExemptSet(fd, info, cfg),
 			Config: cfg,
 		}
 		out = append(out, rules.Run(reg, rc)...)

@@ -49,15 +49,25 @@ func (r ConcurrencyRule) Check(rc ruleset.RuleContext) []finding.Finding {
 		})
 	}
 
-	ast.Inspect(rc.Decl.Body, func(n ast.Node) bool {
+	var visit func(n ast.Node) bool
+	visit = func(n ast.Node) bool {
 		switch s := n.(type) {
 		case *ast.GoStmt:
 			emit(s, finding.ConcurrencyGo)
 		case *ast.SelectStmt:
 			// A native select; the workflow-safe equivalent is workflow.Selector,
-			// which has no select keyword. Report once and skip its subtree so the
-			// inner comm-clause channel ops are not double-reported.
+			// which has no select keyword. Report the select once, then keep
+			// inspecting each case body (a go statement, channel op, or nested
+			// select there must still be reported) while skipping the clause's Comm
+			// so its channel op is not double-reported as part of the select.
 			emit(s, finding.ConcurrencySelect)
+			for _, cl := range s.Body.List {
+				if cc, ok := cl.(*ast.CommClause); ok {
+					for _, st := range cc.Body {
+						ast.Inspect(st, visit)
+					}
+				}
+			}
 			return false
 		case *ast.SendStmt:
 			if isNativeChan(rc.Info, s.Chan) {
@@ -84,7 +94,8 @@ func (r ConcurrencyRule) Check(rc ruleset.RuleContext) []finding.Finding {
 			}
 		}
 		return true
-	})
+	}
+	ast.Inspect(rc.Decl.Body, visit)
 	return out
 }
 

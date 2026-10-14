@@ -21,6 +21,7 @@ import (
 	"github.com/cadence-workflow/go-static-analysis/internal/domain"
 	"github.com/cadence-workflow/go-static-analysis/internal/finding"
 	"github.com/cadence-workflow/go-static-analysis/internal/loader"
+	"github.com/cadence-workflow/go-static-analysis/internal/suppress"
 )
 
 // loadCases loads the given testdata cases in one go/packages invocation,
@@ -72,6 +73,9 @@ func TestAntipattern_Corpus(t *testing.T) {
 		{"go closure", "cases/goclosure", map[string]int{"CADENCE_CONCURRENCY": 1, "CADENCE_TIME": 1}},
 		{"sideeffect exempt", "cases/sideeffect", map[string]int{"CADENCE_TIME": 1}},
 		{"ignore directive", "cases/ignorecase", map[string]int{"CADENCE_TIME": 1}},
+		{"select case body", "cases/selectbody", map[string]int{"CADENCE_CONCURRENCY": 3}},
+		{"rand v2 + afterfunc", "cases/randv2", map[string]int{"CADENCE_RANDOM": 1, "CADENCE_TIME": 1}},
+		{"custom wrapper (no config)", "cases/customwrapper", map[string]int{"CADENCE_TIME": 1}},
 		{"safe (traps)", "cases/safe", map[string]int{}},
 	}
 
@@ -98,6 +102,30 @@ func TestAntipattern_Corpus(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// TestAntipattern_AcceptsNonDetParamsConfig asserts that naming a project-specific
+// wrapper in accepts_nondet_params exempts the func literal passed to it, the same
+// way workflow.SideEffect is exempt.
+func TestAntipattern_AcceptsNonDetParamsConfig(t *testing.T) {
+	corpus := loadCases(t, "cases/customwrapper")
+
+	// Without config the wrapper is unknown, so its literal's time.Now is flagged.
+	base, _ := diagnose(t, corpus, "cases/customwrapper")
+	if base["CADENCE_TIME"] != 1 {
+		t.Fatalf("no config: want 1 CADENCE_TIME, got %d", base["CADENCE_TIME"])
+	}
+
+	// Declaring the wrapper as accepting non-deterministic params exempts it.
+	src := corpus["cases/customwrapper"]
+	cfg := &suppress.Config{AcceptsNonDetParams: []string{"cases/customwrapper.Wrap"}}
+	fs, err := antipattern.Diagnose([]domain.Source{src}, cfg)
+	if err != nil {
+		t.Fatalf("diagnose with config: %v", err)
+	}
+	if len(fs) != 0 {
+		t.Errorf("with accepts_nondet_params, want 0 findings, got %d: %s", len(fs), renderAll(fs))
 	}
 }
 
