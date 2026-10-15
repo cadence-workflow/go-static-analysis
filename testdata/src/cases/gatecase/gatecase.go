@@ -61,6 +61,60 @@ func OrIsNotGate(ctx workflow.Context, flag bool) error {
 	return nil
 }
 
+// The following four gates all put the new activity (ActB) in the VERSIONED arm
+// and leave the DEFAULT arm empty, written with operators and operand orders that
+// the branch-order logic has to evaluate at v == DefaultVersion to classify. In
+// every one the versioned arm must sort to child[1] and the default arm to child[0].
+
+// GateLess uses `v < 1`: DefaultVersion (-1) satisfies it and takes the default arm.
+func GateLess(ctx workflow.Context) error {
+	workflow.ExecuteActivity(ctx, ActA)
+	v := workflow.GetVersion(ctx, "lt", workflow.DefaultVersion, 1)
+	if v < 1 {
+		// old behavior: nothing
+	} else {
+		workflow.ExecuteActivity(ctx, ActB)
+	}
+	return nil
+}
+
+// GateLessEqDefault uses `v <= workflow.DefaultVersion`.
+func GateLessEqDefault(ctx workflow.Context) error {
+	workflow.ExecuteActivity(ctx, ActA)
+	v := workflow.GetVersion(ctx, "le", workflow.DefaultVersion, 1)
+	if v <= workflow.DefaultVersion {
+		// old behavior: nothing
+	} else {
+		workflow.ExecuteActivity(ctx, ActB)
+	}
+	return nil
+}
+
+// GateGeqDefault uses `v >= workflow.DefaultVersion`, which the default version
+// also satisfies, so it too takes the default arm.
+func GateGeqDefault(ctx workflow.Context) error {
+	workflow.ExecuteActivity(ctx, ActA)
+	v := workflow.GetVersion(ctx, "ge", workflow.DefaultVersion, 1)
+	if v >= workflow.DefaultVersion {
+		// old behavior: nothing
+	} else {
+		workflow.ExecuteActivity(ctx, ActB)
+	}
+	return nil
+}
+
+// GateSwapped puts the version value on the right: `1 > v`, equivalent to v < 1.
+func GateSwapped(ctx workflow.Context) error {
+	workflow.ExecuteActivity(ctx, ActA)
+	v := workflow.GetVersion(ctx, "swap", workflow.DefaultVersion, 1)
+	if 1 > v {
+		// old behavior: nothing
+	} else {
+		workflow.ExecuteActivity(ctx, ActB)
+	}
+	return nil
+}
+
 // ClosureDecision holds a decision inside a func literal bound to a local. This
 // is the dominant real-world shape (a handler assigned to a variable and later
 // registered or called), so the closure node keys on the variable name.

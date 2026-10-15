@@ -100,6 +100,39 @@ func TestExtractDecl_GateShape(t *testing.T) {
 	}
 }
 
+// TestExtractDecl_GateBranchOrder checks that the default-version arm is always
+// stored at child[0] and the versioned arm at child[1], for comparison operators
+// and operand orders that the naive "then is versioned for >=" rule got wrong:
+// <, <=, >= DefaultVersion, and a swapped operand. alignChildren pairs arms by
+// index, so a wrong order cross-aligns revisions and invents spurious findings.
+func TestExtractDecl_GateBranchOrder(t *testing.T) {
+	pkg := loadCase(t, "gatecase")
+	for _, fn := range []string{"GateLess", "GateLessEqDefault", "GateGeqDefault", "GateSwapped"} {
+		t.Run(fn, func(t *testing.T) {
+			decl, info := findDecl(pkg, fn)
+			if decl == nil {
+				t.Fatalf("%s not found", fn)
+			}
+			root := skeleton.ExtractDecl(decl, info)
+			gate := root.Children[1] // child[0] is ActA, child[1] is the gate
+			if gate.Kind != skeleton.NodeGate {
+				t.Fatalf("child1 kind=%v, want NodeGate", gate.Kind)
+			}
+			if len(gate.Children) != 2 {
+				t.Fatalf("gate children=%d, want 2", len(gate.Children))
+			}
+			if len(gate.Children[0].Children) != 0 {
+				t.Errorf("default arm (child[0]) should be empty, got %d children", len(gate.Children[0].Children))
+			}
+			ver := gate.Children[1]
+			if len(ver.Children) != 1 || ver.Children[0].Kind != skeleton.NodeDecision ||
+				ver.Children[0].Decision.Target != casePrefix+"gatecase.ActB" {
+				t.Errorf("versioned arm (child[1]) = %+v, want single ActB decision", ver)
+			}
+		})
+	}
+}
+
 // TestExtractDecl_GateRecognition covers the two condition shapes that a naive
 // reading of the if-statement misses — a gate variable bound in an enclosing block,
 // and a version comparison that is one conjunct of a compound condition — plus the

@@ -206,9 +206,13 @@ func collectGatedIdentities(n *skeleton.Node, underGate bool, gateIDs, out map[s
 		return
 	}
 	if n.Kind == skeleton.NodeGate {
-		ng := underGate || (n.Gate != nil && gateIDs[n.Gate.ChangeID])
-		for _, c := range n.Children {
-			collectGatedIdentities(c, ng, gateIDs, out)
+		newOnly := n.Gate != nil && gateIDs[n.Gate.ChangeID]
+		for i, c := range n.Children {
+			// Only a new gate's DEFAULT arm (index 0 for an if-gate) preserves the
+			// old behavior: an in-flight execution receives DefaultVersion and takes
+			// that arm. A decision that moved into a new gate's VERSIONED arm is NOT
+			// emitted on replay, so it must not count as "still gated".
+			collectGatedIdentities(c, underGate || (newOnly && i == 0), gateIDs, out)
 		}
 		return
 	}

@@ -153,13 +153,21 @@ func main() {
 	if *gopath != "" {
 		os.Exit(runGOPATH(filepath.SplitList(*gopath), *oldDir, *newDir, splitComma(*pattern), *debug, *diff, *filter, *timing))
 	}
-	os.Exit(run(*oldDir, *newDir))
+	// -pattern selects import paths within a GOPATH overlay; strict mode loads the
+	// two dirs wholesale and has no use for it, so reject it rather than ignore it.
+	if *pattern != "" {
+		fmt.Fprintln(os.Stderr, "versiongatecheck: -pattern only applies with -gopath")
+		os.Exit(exitError)
+	}
+	os.Exit(run(*oldDir, *newDir, *debug, *diff, *filter, *timing))
 }
 
-// run loads both revisions in strict module mode, diffs them, prints findings,
-// and returns the process exit code. It fails (exitError) if either revision has
-// any load/type error — the hermetic path used by the corpus tests.
-func run(oldDir, newDir string) int {
+// run loads both revisions in strict module mode and routes them through analyze,
+// so -debug/-diff/-filter/-timing behave the same as in GOPATH mode. It fails
+// (exitError) if either revision has any load/type error — the hermetic path used
+// by the corpus tests.
+func run(oldDir, newDir string, debug, diff bool, filter string, timing bool) int {
+	loadStart := time.Now()
 	oldPkgs, err := loader.Load(oldDir)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "versiongatecheck: loading old revision %q: %v\n", oldDir, err)
@@ -170,6 +178,7 @@ func run(oldDir, newDir string) int {
 		fmt.Fprintf(os.Stderr, "versiongatecheck: loading new revision %q: %v\n", newDir, err)
 		return exitError
 	}
+	loadDur := time.Since(loadStart)
 
 	// OldRoot/NewRoot strip each revision's import-path prefix so the SAME
 	// workflow lines up across two directories that necessarily have different
@@ -180,12 +189,7 @@ func run(oldDir, newDir string) int {
 		NewRoot: rootPath(newPkgs),
 	}
 
-	findings, err := versiongate.Diagnose(loader.Sources(oldPkgs), loader.Sources(newPkgs), opts)
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "versiongatecheck: %v\n", err)
-		return exitError
-	}
-	return report(findings, fsetOf(newPkgs))
+	return analyze(loader.Sources(oldPkgs), loader.Sources(newPkgs), opts, fsetOf(newPkgs), debug, diff, filter, timing, loadDur)
 }
 
 // runGOPATH loads both revisions in GOPATH best-effort mode (modules off,

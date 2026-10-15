@@ -118,6 +118,12 @@ var corpusCases = []corpusCase{
 	// Before skeleton.Prune this pair reported phantom deltas: the activity's
 	// guard paired with the new empty guard, so its contents read as removed.
 	{"emptyifnoise", 0, 0},
+	// A decision moved into a new gate's VERSIONED arm is not preserved for
+	// in-flight executions, so the removal escape hatch must not pass it.
+	{"movedtoversioned", 1, 0},
+	// A new ungated `if` wrapper around a gate whose DEFAULT arm holds a decision
+	// is a real hazard: in-flight runs that skip the wrapper lose that decision.
+	{"newwrapperdefault", 1, 0},
 }
 
 // corpusFixtures is just the names, for tests that assert a property over every

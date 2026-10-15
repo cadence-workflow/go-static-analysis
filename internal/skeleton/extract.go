@@ -413,37 +413,75 @@ func (e *extractor) versionCond(cond ast.Expr, local map[types.Object]*GateInfo)
 			}
 			return e.versionCond(x.Y, local)
 		}
-		gi, cmpToDefault, ok := e.versionOperand(x, local)
+		gi, op, k, ok := e.versionOperand(x, local)
 		if !ok {
 			return nil, false, false
 		}
-		return gi, defaultIsThen(x.Op, cmpToDefault), true
+		return gi, defaultTakesThen(op, k), true
 	}
 	return nil, false, false
 }
 
-// defaultIsThen maps a version comparison to which branch the default version takes.
-func defaultIsThen(op token.Token, cmpToDefault bool) bool {
+// defaultTakesThen reports whether an execution that received
+// workflow.DefaultVersion (-1) enters the `then` branch of an if whose condition
+// is the version comparison `v op k` (operands already normalized so the version
+// value is the left operand). It evaluates the comparison at v = DefaultVersion,
+// which is the only robust way to cover ==, !=, <, <=, >, >= and swapped operands.
+func defaultTakesThen(op token.Token, k int64) bool {
+	const def = -1 // workflow.DefaultVersion
 	switch op {
-	case token.EQL, token.LEQ, token.LSS:
-		return cmpToDefault // v == DefaultVersion -> then=default; v == N -> then=versioned
+	case token.EQL:
+		return def == k
 	case token.NEQ:
-		return !cmpToDefault
-	default: // GTR, GEQ: v >= N -> then=versioned
-		return false
+		return def != k
+	case token.LSS:
+		return def < k
+	case token.LEQ:
+		return def <= k
+	case token.GTR:
+		return def > k
+	case token.GEQ:
+		return def >= k
 	}
+	return false
 }
 
 // versionOperand finds which side of a comparison is the version value (a gate
-// var or an inline GetVersion) and whether the other side is DefaultVersion.
-func (e *extractor) versionOperand(bin *ast.BinaryExpr, local map[types.Object]*GateInfo) (*GateInfo, bool, bool) {
+// var or an inline GetVersion). It returns the GateInfo, the operator normalized
+// so the version value is the left operand, and the integer constant on the other
+// side. ok is false when neither side is a version value, or the other side is
+// not an integer constant (a version gate is always compared to a constant).
+func (e *extractor) versionOperand(bin *ast.BinaryExpr, local map[types.Object]*GateInfo) (*GateInfo, token.Token, int64, bool) {
 	if gi := e.asVersionExpr(bin.X, local); gi != nil {
-		return gi, isDefaultVersion(bin.Y, e.info), true
+		if k, ok := intConstVal(bin.Y, e.info); ok {
+			return gi, bin.Op, k, true
+		}
+		return nil, token.ILLEGAL, 0, false
 	}
 	if gi := e.asVersionExpr(bin.Y, local); gi != nil {
-		return gi, isDefaultVersion(bin.X, e.info), true
+		if k, ok := intConstVal(bin.X, e.info); ok {
+			return gi, mirrorOp(bin.Op), k, true
+		}
+		return nil, token.ILLEGAL, 0, false
 	}
-	return nil, false, false
+	return nil, token.ILLEGAL, 0, false
+}
+
+// mirrorOp swaps a comparison operator so that `k op v` is equivalent to
+// `v mirrorOp(op) k`. EQL and NEQ are symmetric.
+func mirrorOp(op token.Token) token.Token {
+	switch op {
+	case token.LSS:
+		return token.GTR
+	case token.LEQ:
+		return token.GEQ
+	case token.GTR:
+		return token.LSS
+	case token.GEQ:
+		return token.LEQ
+	default:
+		return op
+	}
 }
 
 // asVersionExpr returns the GateInfo if expr is a version value: a variable
@@ -515,13 +553,14 @@ func (e *extractor) recordGateDecl(st *ast.DeclStmt, m map[types.Object]*GateInf
 	return recorded
 }
 
-func isDefaultVersion(expr ast.Expr, info *types.Info) bool {
+// intConstVal folds expr to its integer value when it is a constant int
+// expression (workflow.DefaultVersion folds to -1, named int consts fold too).
+func intConstVal(expr ast.Expr, info *types.Info) (int64, bool) {
 	tv, ok := info.Types[expr]
 	if !ok || tv.Value == nil || tv.Value.Kind() != constant.Int {
-		return false
+		return 0, false
 	}
-	n, ok := constant.Int64Val(tv.Value)
-	return ok && n == -1 // workflow.DefaultVersion == -1
+	return constant.Int64Val(tv.Value)
 }
 
 func copyGateVars(m map[types.Object]*GateInfo) map[types.Object]*GateInfo {

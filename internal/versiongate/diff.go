@@ -458,9 +458,19 @@ func gatedDecisionsOnly(n *skeleton.Node) bool {
 		if x.Kind == skeleton.NodeDecision {
 			return underGate
 		}
-		inner := underGate || x.Kind == skeleton.NodeGate
+		if x.Kind == skeleton.NodeGate {
+			for i, c := range x.Children {
+				// The default arm (index 0) runs for an in-flight DefaultVersion
+				// execution, so a decision there is NOT gated and the wrapper is a
+				// real hazard. Only the versioned arms gate their decisions.
+				if !walk(c, underGate || i != 0) {
+					return false
+				}
+			}
+			return true
+		}
 		for _, c := range x.Children {
-			if !walk(c, inner) {
+			if !walk(c, underGate) {
 				return false
 			}
 		}
