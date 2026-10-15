@@ -2,13 +2,12 @@
 
 Static analysis for [Cadence](https://github.com/cadence-workflow/cadence) workflows.
 
-Cadence replays workflow code against its recorded history. The code has to make the same decisions in the same order on every replay. This repository will hold the checkers that find replay hazards before they ship: an antipattern linter for a single revision, and a version-gate checker that compares two revisions.
-
-The checkers are arriving in a sequence of pull requests, and this README grows with them.
+Cadence replays workflow code against its recorded history. The code has to make the same decisions in the same order on every replay. This repository holds the checkers that find replay hazards before they ship: an antipattern linter for a single revision, and a version-gate checker that compares two revisions.
 
 ## Checkers
 
 - **`antipatterncheck`** — flags replay hazards in the workflow path of a single revision: `time.Now`, goroutines, `map` range, `rand`, direct environment reads, and similar non-deterministic calls.
+- **`versiongatecheck`** — compares two revisions and flags decision changes in a workflow that are not guarded by a `workflow.GetVersion` gate.
 
 ## Suppression
 
@@ -34,4 +33,8 @@ Go 1.23 or newer.
 | `internal/rules`, `internal/ruleset`, `internal/antipattern` | Antipattern rules and the driver that attaches call chains. |
 | `cmd/antipatterncheck` | The antipattern command line. |
 | `analyzer/workflowcheck` | `go/analysis` shim so the antipattern checker can run under golangci-lint. |
+| `internal/skeleton`, `internal/versiongate` | Decision skeletons and the old-vs-new version-gate diff. |
+| `cmd/versiongatecheck` | The version-gate command line. |
 | `testdata/src` | Hermetic workflow fixtures and a stub Cadence SDK. |
+
+Both checkers load code through the standard `go/packages` loader, in either module mode or `-gopath` mode.
