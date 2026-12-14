@@ -31,7 +31,7 @@ import (
 // removal, and every premature gate removal. The result was a finding pointing
 // at the `func` line of the enclosing workflow: a real file, a real line, valid
 // enough to survive every check, and describing something that was not there. On
-// a production diff (D26300321) that sent a reader hunting through a 1000-line
+// a real change that sent a reader hunting through a 1000-line
 // workflow for a removed Sleep that the analyzer had actually located 68 lines
 // away, in the other revision.
 //
